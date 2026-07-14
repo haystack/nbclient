@@ -505,10 +505,27 @@ export default {
             if (!node) {
                 return null
             }
+            if (node.nbImageAnnotationTarget) {
+                return node.nbImageAnnotationTarget
+            }
             if (node.nodeType === Node.TEXT_NODE) {
                 return node.parentElement
             }
             if (node.nodeType === Node.ELEMENT_NODE) {
+                if (node.classList.contains('image-annotation-overlay') && node.nbImageAnnotationTarget) {
+                    return node.nbImageAnnotationTarget
+                }
+                const overlay = node.closest('.image-annotation-overlay')
+                if (overlay) {
+                    if (overlay.nbImageAnnotationTarget) {
+                        return overlay.nbImageAnnotationTarget
+                    }
+                    const source = overlay.previousElementSibling
+                    if (source && source.tagName && source.tagName.toLowerCase() === 'a') {
+                        return source.querySelector('img') || source
+                    }
+                    return source || node
+                }
                 return node
             }
             return node.parentElement || null

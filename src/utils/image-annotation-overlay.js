@@ -42,6 +42,7 @@ export function createImageAnnotationOverlay(htmlNode, anchorName, redrawHighlig
 
     let overlay = document.createElement('div')
     overlay.classList.add('image-annotation-overlay')
+    overlay.nbImageAnnotationTarget = htmlNode
     appendInlineStyle(overlay, [
         'position: fixed',
         `position-anchor: ${anchorName}`,
@@ -54,6 +55,7 @@ export function createImageAnnotationOverlay(htmlNode, anchorName, redrawHighlig
     ].join('; ') + ';')
 
     let svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.nbImageAnnotationTarget = htmlNode
     svg.style.display = 'block'
     svg.style.width = '100%'
     svg.style.height = '100%'
@@ -91,6 +93,8 @@ export function createImageAnnotationOverlay(htmlNode, anchorName, redrawHighlig
         }
         anchorPositioningPolyfillElements.delete(htmlNode)
         anchorPositioningPolyfillElements.delete(overlay)
+        delete overlay.nbImageAnnotationTarget
+        delete svg.nbImageAnnotationTarget
         if (originalStyle === null) {
             htmlNode.removeAttribute('style')
         } else {
