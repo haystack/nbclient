@@ -530,17 +530,69 @@ export default {
             }
             return node.parentElement || null
         },
-        getScrollableAncestor: function (element) {
+        isScrollableElement: function (element) {
+            const style = window.getComputedStyle(element)
+            const overflow = `${style.overflow}${style.overflowX}${style.overflowY}`
+            const isScrollable = /(auto|scroll|overlay)/.test(overflow)
+            return isScrollable && (element.scrollHeight > element.clientHeight || element.scrollWidth > element.clientWidth)
+        },
+        getScrollableAncestors: function (element) {
+            const ancestors = []
             for (let current = element && element.parentElement; current; current = current.parentElement) {
-                const style = window.getComputedStyle(current)
-                const overflow = `${style.overflow}${style.overflowX}${style.overflowY}`
-                const isScrollable = /(auto|scroll|overlay)/.test(overflow)
-                const canScroll = current.scrollHeight > current.clientHeight || current.scrollWidth > current.clientWidth
-                if (isScrollable && canScroll) {
-                    return current
+                if (this.isScrollableElement(current)) {
+                    ancestors.push(current)
                 }
             }
-            return document.scrollingElement || document.documentElement
+            ancestors.push(document.scrollingElement || document.documentElement)
+            return ancestors
+        },
+        getScrollDelta: function (elementRect, scrollerRect, scroller) {
+            let top = 0
+            let left = 0
+
+            if (elementRect.top < scrollerRect.top || elementRect.bottom > scrollerRect.bottom) {
+                top = elementRect.top - scrollerRect.top - (scroller.clientHeight / 2) + (elementRect.height / 2)
+            }
+            if (elementRect.left < scrollerRect.left || elementRect.right > scrollerRect.right) {
+                left = elementRect.left - scrollerRect.left - (scroller.clientWidth / 2) + (elementRect.width / 2)
+            }
+
+            return { top, left }
+        },
+        getScrollAction: function (elementRect, scroller) {
+            const isViewport = scroller === document.scrollingElement || scroller === document.documentElement || scroller === document.body
+            const scrollerRect = isViewport
+                ? { top: 0, bottom: window.innerHeight, left: 0, right: window.innerWidth }
+                : scroller.getBoundingClientRect()
+            const delta = this.getScrollDelta(elementRect, scrollerRect, isViewport ? document.documentElement : scroller)
+
+            if (delta.top === 0 && delta.left === 0) {
+                return null
+            }
+            return {
+                scroller,
+                isViewport,
+                delta,
+                top: isViewport ? window.pageYOffset + delta.top : scroller.scrollTop + delta.top,
+                left: isViewport ? window.pageXOffset + delta.left : scroller.scrollLeft + delta.left
+            }
+        },
+        applyScrollAction: function (action) {
+            if (action.isViewport) {
+                window.scrollTo({ top: action.top, left: action.left, behavior: 'smooth' })
+            } else {
+                action.scroller.scrollTo({ top: action.top, left: action.left, behavior: 'smooth' })
+            }
+        },
+        shiftRectByScrollDelta: function (rect, delta) {
+            return {
+                top: rect.top - delta.top,
+                bottom: rect.bottom - delta.top,
+                left: rect.left - delta.left,
+                right: rect.right - delta.left,
+                height: rect.height,
+                width: rect.width
+            }
         },
         scrollNodeIntoView: function (node) {
             const element = this.getElementForScroll(node)
@@ -548,24 +600,26 @@ export default {
                 return
             }
 
-            const scroller = this.getScrollableAncestor(element)
-            const elementRect = element.getBoundingClientRect()
-
-            if (scroller === document.scrollingElement || scroller === document.documentElement || scroller === document.body) {
-                const viewHeight = window.innerHeight
-                if (elementRect.top < 0 || elementRect.bottom > viewHeight) {
-                    element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+            let rect = element.getBoundingClientRect()
+            rect = {
+                top: rect.top,
+                bottom: rect.bottom,
+                left: rect.left,
+                right: rect.right,
+                height: rect.height,
+                width: rect.width
+            }
+            const scrollActions = []
+            this.getScrollableAncestors(element).forEach(scroller => {
+                const action = this.getScrollAction(rect, scroller)
+                if (action) {
+                    scrollActions.push(action)
+                    rect = this.shiftRectByScrollDelta(rect, action.delta)
                 }
-                return
-            }
-
-            const scrollerRect = scroller.getBoundingClientRect()
-            if (elementRect.top < scrollerRect.top || elementRect.bottom > scrollerRect.bottom) {
-                scroller.scrollTo({
-                    top: scroller.scrollTop + elementRect.top - scrollerRect.top - (scroller.clientHeight / 2) + (elementRect.height / 2),
-                    behavior: 'smooth'
-                })
-            }
+            })
+            scrollActions.forEach(action => {
+                this.applyScrollAction(action)
+            })
         },
         onHover: function (state) {
             this.$emit(state ? 'hover-thread' : 'unhover-thread', this.thread)
