@@ -203,13 +203,7 @@ export default {
                 nodeContainingRange = this.thread.range.toRange().commonAncestorContainer
             }
 
-            let rect = nodeContainingRange.getBoundingClientRect()
-            let elTop = rect.top
-            let elHeight = rect.height
-            let viewHeight = window.innerHeight
-            if (elTop < 0 || (elTop + elHeight) > viewHeight) {
-                nodeContainingRange.scrollIntoView({ behavior: 'smooth', block: 'center' })
-            }
+            this.scrollNodeIntoView(nodeContainingRange)
         },
         visible: function (val) {
             this.generateHighlights()
@@ -507,6 +501,55 @@ export default {
         },
     },
     methods: {
+        getElementForScroll: function (node) {
+            if (!node) {
+                return null
+            }
+            if (node.nodeType === Node.TEXT_NODE) {
+                return node.parentElement
+            }
+            if (node.nodeType === Node.ELEMENT_NODE) {
+                return node
+            }
+            return node.parentElement || null
+        },
+        getScrollableAncestor: function (element) {
+            for (let current = element && element.parentElement; current; current = current.parentElement) {
+                const style = window.getComputedStyle(current)
+                const overflow = `${style.overflow}${style.overflowX}${style.overflowY}`
+                const isScrollable = /(auto|scroll|overlay)/.test(overflow)
+                const canScroll = current.scrollHeight > current.clientHeight || current.scrollWidth > current.clientWidth
+                if (isScrollable && canScroll) {
+                    return current
+                }
+            }
+            return document.scrollingElement || document.documentElement
+        },
+        scrollNodeIntoView: function (node) {
+            const element = this.getElementForScroll(node)
+            if (!element || typeof element.getBoundingClientRect !== 'function') {
+                return
+            }
+
+            const scroller = this.getScrollableAncestor(element)
+            const elementRect = element.getBoundingClientRect()
+
+            if (scroller === document.scrollingElement || scroller === document.documentElement || scroller === document.body) {
+                const viewHeight = window.innerHeight
+                if (elementRect.top < 0 || elementRect.bottom > viewHeight) {
+                    element.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+                }
+                return
+            }
+
+            const scrollerRect = scroller.getBoundingClientRect()
+            if (elementRect.top < scrollerRect.top || elementRect.bottom > scrollerRect.bottom) {
+                scroller.scrollTo({
+                    top: scroller.scrollTop + elementRect.top - scrollerRect.top - (scroller.clientHeight / 2) + (elementRect.height / 2),
+                    behavior: 'smooth'
+                })
+            }
+        },
         onHover: function (state) {
             this.$emit(state ? 'hover-thread' : 'unhover-thread', this.thread)
         },
