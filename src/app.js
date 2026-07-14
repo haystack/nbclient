@@ -984,6 +984,9 @@ function embedNbApp() {
             onUserLeft: function () {
                 socket.emit('left', { username: this.user.username, classId: this.activeClass.id, sectionId: this.currentSectionId, sourceURL: this.sourceURL })
             },
+            hasUnsavedComment: function () {
+                return this.isEditorVisible && !this.isEditorEmpty
+            },
             iFollowThisUser: function(comment) {
                 if (comment.anonymity === CommentAnonymity.ANONYMOUS) {
                     return false
@@ -2081,15 +2084,16 @@ function embedNbApp() {
     //     app.handleRedrawHighlights()
     // })
 
-    window.addEventListener('beforeunload', async function (e) {
-        e.preventDefault()
-        await app.onSessionEnd()
-        return
-    })
-
-    window.onbeforeunload = () => {
+    window.addEventListener('beforeunload', function (e) {
+        app.onSessionEnd()
         app.onUserLeft()
-    }
+
+        if (app.hasUnsavedComment()) {
+            e.preventDefault()
+            e.returnValue = ''
+            return ''
+        }
+    })
 
     const observer = new MutationObserver(function (mutations) {
         mutations.forEach(function (mutationRecord) {
