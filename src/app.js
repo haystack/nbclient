@@ -1851,6 +1851,8 @@ function embedNbApp() {
                 let parent = htmlNode.parentNode
                 let wrapper = document.createElement('div')
                 wrapper.className = 'image-annotation-container'
+                wrapper.style.position = 'relative'
+                wrapper.style.display = 'inline-block'
                 parent.replaceChild(wrapper, htmlNode)
                 wrapper.appendChild(htmlNode)
 
@@ -1859,6 +1861,13 @@ function embedNbApp() {
                 svg.setAttribute('width', htmlNode.clientWidth)
                 svg.setAttribute('height', htmlNode.clientHeight)
                 svg.classList.add('image-annotation-overlay')
+                svg.style.position = 'absolute'
+                svg.style.top = '0'
+                svg.style.left = '0'
+                svg.style.width = '100%'
+                svg.style.height = '100%'
+                svg.style.zIndex = '1'
+                svg.style.pointerEvents = 'none'
                 wrapper.appendChild(svg)
             },
             updateDrawAnnotationRect: function (svgElem, rect, rectStartPoint, mousePosEvent) {
