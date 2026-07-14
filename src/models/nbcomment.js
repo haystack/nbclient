@@ -336,7 +336,7 @@ class NbComment {
                 this.drawAnnotationRect.y_offset = this.drawAnnotationRect.y_offset / boundingBox.height
                 this.drawAnnotationRect.width = this.drawAnnotationRect.width / boundingBox.width
                 this.drawAnnotationRect.height = this.drawAnnotationRect.height / boundingBox.height
-                const serializedSvgElem = `${DomUtil.getXpathFromNode(this.drawAnnotationSvg.parentNode, document)}/svg:svg`
+                const serializedSvgElem = DomUtil.getXpathFromNode(this.drawAnnotationSvg, document).replace(/\/svg(\[\d+\])/g, '/svg:svg$1')
                 data = {
                     url: sourceUrl,
                     class: classId,

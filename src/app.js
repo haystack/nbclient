@@ -27,6 +27,7 @@ import axios from 'axios'
 import VueJwtDecode from "vue-jwt-decode";
 import io from "socket.io-client";
 import { Environments } from './environments'
+import { createImageAnnotationOverlay } from './utils/image-annotation-overlay.js'
 
 const currentEnv = Environments.dev
 
@@ -372,6 +373,8 @@ function embedNbApp() {
             drawAnnotationStartPoint: null,
             drawAnnotationInProgressRect: null, // Rectangle placeholder while still dragging a draw annotation
             drawAnnotationDraftRect: null, // Created rectangle after the drag of a draw annotation completes
+            imageAnnotationIdCounter: 0,
+            imageAnnotationCleanup: [],
             videoPlayer: null,
             currentVideoTimestamp: null,
             videoAnnotationStartTime: null,
@@ -878,17 +881,6 @@ function embedNbApp() {
             document.addEventListener('dragover', this.dragOver)
             document.addEventListener('dragend', this.dragEnd)
 
-            // Remove all anchor tags on images to allow image annotation
-            document.querySelectorAll('a').forEach(function (anchor) {
-                if (anchor.querySelector('img')) {
-                    // Move all children of the anchor to its parent before removing the anchor
-                    while (anchor.firstChild) {
-                        anchor.parentNode.insertBefore(anchor.firstChild, anchor)
-                    }
-                    anchor.parentNode.removeChild(anchor)
-                }
-              })
-
             for (let imageIndex = 0; imageIndex < document.images.length; imageIndex++) {
                 let image = document.images[imageIndex]
                 this.setupImageAnnotation(image)
@@ -906,6 +898,7 @@ function embedNbApp() {
             document.removeEventListener('dragstart', this.dragStart)
             document.removeEventListener('dragover', this.dragOver)
             document.removeEventListener('dragend', this.dragEnd)
+            this.imageAnnotationCleanup.forEach(cleanup => cleanup())
         },
         methods: {
             dragging: function (isDragging) {
@@ -931,10 +924,15 @@ function embedNbApp() {
                         this.videoPlayer.pause()
                         this.videoAnnotationStartTime = this.videoPlayer.getCurrentTime()
                         this.videoAnnotationEndTime = this.videoPlayer.getCurrentTime()
+                        this.drawAnnotationSvg = e.target.parentNode.querySelector('svg')
+                    } else {
+                        this.drawAnnotationSvg = e.target.nbImageAnnotationSvg || this.setupImageAnnotation(e.target)
+                    }
+                    if (!this.drawAnnotationSvg) {
+                        return false
                     }
                     e.dataTransfer.setDragImage(this.blankImage, 0, 0)
                     this.isAnnotatingMedia = true
-                    this.drawAnnotationSvg = e.target.parentNode.querySelector('svg')
                     this.drawAnnotationInProgressRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect')
                     this.drawAnnotationInProgressRect.setAttributeNS(null, 'rx', 12)
                     let opacityToApply = 0.3
@@ -1845,30 +1843,26 @@ function embedNbApp() {
                 return p.matrixTransform(svgElem.getScreenCTM().inverse())
             },
             setupImageAnnotation: function (htmlNode) {
-                htmlNode.draggable = true
+                if (isNodePartOf(htmlNode, document.querySelector('#nb-app-wrapper'))) {
+                    return null
+                }
+                if (htmlNode.nbImageAnnotationSvg) {
+                    return htmlNode.nbImageAnnotationSvg
+                }
 
-                // Wrap the image in a div
-                let parent = htmlNode.parentNode
-                let wrapper = document.createElement('div')
-                wrapper.className = 'image-annotation-container'
-                wrapper.style.position = 'relative'
-                wrapper.style.display = 'inline-block'
-                parent.replaceChild(wrapper, htmlNode)
-                wrapper.appendChild(htmlNode)
+                const targetId = this.imageAnnotationIdCounter = this.imageAnnotationIdCounter + 1
+                const anchorName = `--nb-image-annotation-${targetId}`
+                const annotationOverlay = createImageAnnotationOverlay(htmlNode, anchorName, () => this.handleRedrawHighlights())
+                htmlNode.nbImageAnnotationSvg = annotationOverlay.svg
+                htmlNode.nbImageAnnotationOverlay = annotationOverlay.overlay
 
-                // Create a SVG to hold image annotations
-                let svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-                svg.setAttribute('width', htmlNode.clientWidth)
-                svg.setAttribute('height', htmlNode.clientHeight)
-                svg.classList.add('image-annotation-overlay')
-                svg.style.position = 'absolute'
-                svg.style.top = '0'
-                svg.style.left = '0'
-                svg.style.width = '100%'
-                svg.style.height = '100%'
-                svg.style.zIndex = '1'
-                svg.style.pointerEvents = 'none'
-                wrapper.appendChild(svg)
+                this.imageAnnotationCleanup.push(() => {
+                    annotationOverlay.cleanup()
+                    delete htmlNode.nbImageAnnotationSvg
+                    delete htmlNode.nbImageAnnotationOverlay
+                })
+
+                return annotationOverlay.svg
             },
             updateDrawAnnotationRect: function (svgElem, rect, rectStartPoint, mousePosEvent) {
                 const p = this.createSvgPoint(svgElem, mousePosEvent.clientX, mousePosEvent.clientY)

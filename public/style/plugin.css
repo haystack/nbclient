@@ -1787,18 +1787,19 @@ div.trigger span {
 }
 
 /* Image Annotations  */
-.image-annotation-container {
-  position: relative;
-  display: inline-block;
-}
- 
 .image-annotation-overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
+  position: fixed;
+  top: anchor(top);
+  left: anchor(left);
+  width: anchor-size(width);
+  height: anchor-size(height);
+  pointer-events: none;
+}
+
+.image-annotation-overlay svg {
+  display: block;
   width: 100%;
   height: 100%;
-  pointer-events: none;
 }
 
 .time-range-container {
