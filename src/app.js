@@ -373,6 +373,8 @@ function embedNbApp() {
             drawAnnotationStartPoint: null,
             drawAnnotationInProgressRect: null, // Rectangle placeholder while still dragging a draw annotation
             drawAnnotationDraftRect: null, // Created rectangle after the drag of a draw annotation completes
+            drawAnnotationUpdateFrame: null,
+            drawAnnotationLatestMousePosition: null,
             imageAnnotationIdCounter: 0,
             imageAnnotationCleanup: [],
             videoPlayer: null,
@@ -941,20 +943,20 @@ function embedNbApp() {
                     }
                     this.drawAnnotationInProgressRect.setAttribute('style', `fill: rgb(231, 76, 60); fill-opacity: ${opacityToApply}; cursor: pointer; stroke: rgb(67, 14, 8); stroke-opacity: 0.9; stroke-width: 3px;`)
                     this.drawAnnotationStartPoint = this.createSvgPoint(this.drawAnnotationSvg, e.clientX, e.clientY)
+                    this.drawAnnotationSvg.appendChild(this.drawAnnotationInProgressRect)
                     return false
                 }
             },
             dragOver: function (e) {
                 if (this.isAnnotatingMedia) {
                     e.preventDefault()
-                    if (this.drawAnnotationSvg) {
-                        this.updateDrawAnnotationRect(this.drawAnnotationSvg, this.drawAnnotationInProgressRect, this.drawAnnotationStartPoint, e)
-                    }
+                    this.scheduleDrawAnnotationRectUpdate(e)
                 }
             },
             dragEnd: function (e) {
                 if (this.isAnnotatingMedia) {
                     this.isAnnotatingMedia = false
+                    this.flushDrawAnnotationRectUpdate()
                     if (this.drawAnnotationInProgressRect) {
                         app.draftThread(null)
                     }
@@ -1666,6 +1668,7 @@ function embedNbApp() {
                 this.drawAnnotationInProgressRect = null
                 this.drawAnnotationStartPoint = null
                 this.drawAnnotationSvg = null
+                this.cancelDrawAnnotationRectUpdate()
                 this.videoAnnotationStartTime = null
                 this.videoAnnotationEndTime = null
                 this.isEditorEmpty = true
@@ -1842,6 +1845,39 @@ function embedNbApp() {
                 p.y = y
                 return p.matrixTransform(svgElem.getScreenCTM().inverse())
             },
+            cancelDrawAnnotationRectUpdate: function () {
+                if (this.drawAnnotationUpdateFrame !== null) {
+                    window.cancelAnimationFrame(this.drawAnnotationUpdateFrame)
+                    this.drawAnnotationUpdateFrame = null
+                }
+                this.drawAnnotationLatestMousePosition = null
+            },
+            flushDrawAnnotationRectUpdate: function () {
+                if (this.drawAnnotationUpdateFrame !== null) {
+                    window.cancelAnimationFrame(this.drawAnnotationUpdateFrame)
+                    this.drawAnnotationUpdateFrame = null
+                }
+                if (this.drawAnnotationLatestMousePosition && this.drawAnnotationSvg && this.drawAnnotationInProgressRect && this.drawAnnotationStartPoint) {
+                    this.updateDrawAnnotationRect(this.drawAnnotationSvg, this.drawAnnotationInProgressRect, this.drawAnnotationStartPoint, this.drawAnnotationLatestMousePosition)
+                }
+                this.drawAnnotationLatestMousePosition = null
+            },
+            scheduleDrawAnnotationRectUpdate: function (mousePosEvent) {
+                this.drawAnnotationLatestMousePosition = {
+                    clientX: mousePosEvent.clientX,
+                    clientY: mousePosEvent.clientY
+                }
+                if (this.drawAnnotationUpdateFrame !== null) {
+                    return
+                }
+                this.drawAnnotationUpdateFrame = window.requestAnimationFrame(() => {
+                    this.drawAnnotationUpdateFrame = null
+                    if (!this.isAnnotatingMedia || !this.drawAnnotationLatestMousePosition || !this.drawAnnotationSvg || !this.drawAnnotationInProgressRect || !this.drawAnnotationStartPoint) {
+                        return
+                    }
+                    this.updateDrawAnnotationRect(this.drawAnnotationSvg, this.drawAnnotationInProgressRect, this.drawAnnotationStartPoint, this.drawAnnotationLatestMousePosition)
+                })
+            },
             setupImageAnnotation: function (htmlNode) {
                 if (isNodePartOf(htmlNode, document.querySelector('#nb-app-wrapper'))) {
                     return null
@@ -1880,7 +1916,6 @@ function embedNbApp() {
                 rect.setAttributeNS(null, 'y', p.y)
                 rect.setAttributeNS(null, 'width', w)
                 rect.setAttributeNS(null, 'height', h)
-                svgElem.appendChild(rect)
             },
             clearDrawAnnotationDraft: function () {
                 if (this.drawAnnotationDraftRect) {
@@ -1889,6 +1924,7 @@ function embedNbApp() {
                 }
             },
             clearDrawAnnotationInProgress: function () {
+                this.cancelDrawAnnotationRectUpdate()
                 if (this.drawAnnotationInProgressRect) {
                     this.drawAnnotationInProgressRect.remove()
                     this.drawAnnotationInProgressRect = null
