@@ -485,7 +485,7 @@ export default {
             return bounds
         },
         visible: function () {
-            if (this.thread && this.thread.videoAnnotationStartTime) {
+            if (this.thread && this.thread.videoAnnotationStartTime != null && this.thread.videoAnnotationEndTime != null) {
                 if (this.currentVideoTimestamp < this.thread.videoAnnotationStartTime || this.currentVideoTimestamp > this.thread.videoAnnotationEndTime) {
                     return false
                 }

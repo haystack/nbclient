@@ -373,7 +373,7 @@ class NbComment {
                 }
             }
 
-            if (this.videoAnnotationStartTime) {
+            if (this.videoAnnotationStartTime != null) {
                 data.videoAnnotationStartTime = this.videoAnnotationStartTime
                 data.videoAnnotationEndTime = this.videoAnnotationEndTime
             }

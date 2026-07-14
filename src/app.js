@@ -597,10 +597,10 @@ function embedNbApp() {
             },
             threadSelected: function (newThread, oldThread) {
                 // On thread selection of a video annotation, zoom the video to the video annotation's start time
-                if (document.location.href.includes('/nb_video.html') && newThread && newThread !== oldThread) {
+                if (document.location.href.includes('/nb_video.html') && newThread && newThread !== oldThread && newThread.videoAnnotationStartTime != null && newThread.videoAnnotationEndTime != null) {
                     if (this.videoPlayer.getCurrentTime() < newThread.videoAnnotationStartTime ||
                         this.videoPlayer.getCurrentTime() > newThread.videoAnnotationEndTime) {
-                        this.videoPlayer.setCurrentTime(newThread.videoAnnotationStartTime + 0.1)
+                        this.videoPlayer.setCurrentTime(newThread.videoAnnotationStartTime)
                     }
                 }
             },
