@@ -31,16 +31,76 @@ import { createImageAnnotationOverlay } from './utils/image-annotation-overlay.j
 
 const currentEnv = Environments.dev
 
+const currentBundleScript = document.currentScript && document.currentScript.src ? document.currentScript : null
+
+function getLocalStorageItem(key) {
+    try {
+        return localStorage.getItem(key)
+    } catch (e) {
+        return null
+    }
+}
+
+function getBundlePluginUrl() {
+    const scripts = Array.from(document.getElementsByTagName('script')).reverse()
+    const bundleScript = currentBundleScript || scripts.find(script => script.src && script.src.includes('/js/bundle.js'))
+    if (!bundleScript || !bundleScript.src) {
+        return null
+    }
+    try {
+        const scriptUrl = new URL(bundleScript.src)
+        scriptUrl.hash = ''
+        scriptUrl.search = ''
+        return scriptUrl.href.replace(/\/js\/bundle\.js$/, '')
+    } catch (e) {
+        return bundleScript.src.split('?')[0].split('#')[0].replace(/\/js\/bundle\.js$/, '')
+    }
+}
+
+function getPluginHostUrl() {
+    return getLocalStorageItem('nb.clientURL') || getBundlePluginUrl() || currentEnv.pluginURL
+}
+
+function getAdjacentLocalBaseUrl(pluginHostUrl) {
+    if (!pluginHostUrl) {
+        return null
+    }
+
+    try {
+        const pluginUrl = new URL(pluginHostUrl)
+        const port = Number(pluginUrl.port)
+        if (!['127.0.0.1', 'localhost'].includes(pluginUrl.hostname) || !port || port <= 1) {
+            return null
+        }
+
+        pluginUrl.port = String(port - 1)
+        pluginUrl.pathname = ''
+        pluginUrl.search = ''
+        pluginUrl.hash = ''
+        return pluginUrl.href.replace(/\/$/, '')
+    } catch (e) {
+        return null
+    }
+}
+
+function getBaseHostUrl() {
+    return (currentBundleScript && currentBundleScript.dataset && currentBundleScript.dataset.nbBaseUrl)
+        || getLocalStorageItem('nb.baseURL')
+        || getAdjacentLocalBaseUrl(getPluginHostUrl())
+        || currentEnv.baseURL
+}
+
 Vue.use(VueQuill)
 Vue.use(VTooltip)
 Vue.use(Notifications)
 Vue.use(VueSweetalert2);
 Vue.component('font-awesome-icon', FontAwesomeIcon)
 library.add(fas, far, faChevronDown, faChevronUp, faUserCheck, faUserPlus, faCheckSquare)
-const socket = io(currentEnv.baseURL, { reconnect: true })
-axios.defaults.baseURL = `${currentEnv.baseURL}/`
-export const PLUGIN_HOST_URL = currentEnv.pluginURL
-export const BASE_HOST_URL = currentEnv.baseURL
+const baseHostUrl = getBaseHostUrl()
+const socket = io(baseHostUrl, { reconnect: true })
+axios.defaults.baseURL = `${baseHostUrl}/`
+export const PLUGIN_HOST_URL = getPluginHostUrl()
+export const BASE_HOST_URL = baseHostUrl
 axios.defaults.withCredentials = true
 
 if ((document.attachEvent && document.readyState === 'complete') || (!document.attachEvent && document.readyState !== 'loading')) {
@@ -616,36 +676,35 @@ function embedNbApp() {
                 this.isFetchingMyClassess = true
 
                 try {
-                    const source = window.location.origin + window.location.pathname
                     const token = localStorage.getItem("nb.user");
-                    const config = { headers: { Authorization: 'Bearer ' + token }, params: { url: source } }
-                    const myClasses = await axios.get('/api/annotations/myClasses', config)
-    
                     axios.get(`/api/follow/user`, {headers: { Authorization: 'Bearer ' + token }}).then((res) => {
                         this.myfollowing = res.data
                     })
-    
-                    if (myClasses.data.length > 0) {
-                        this.myClasses = myClasses.data
-                        if (this.myClasses.length === 1) {
-                            this.activeClass = this.myClasses[0]
-                        }
-                        this.sourceURL = source
-                    } else {
-                        const sourceWithQuery = window.location.href // try the source with query params as well
-                        const configWithQuery = { headers: { Authorization: 'Bearer ' + token }, params: { url: sourceWithQuery } }
-                        const myClassesWithQuery = await axios.get('/api/annotations/myClasses', configWithQuery)
-                        if (myClassesWithQuery.data.length > 0) {
-                            this.myClasses = myClassesWithQuery.data
-                            if (this.myClasses.length === 1) {
+
+                    const storedClass = this.getStoredCurrentClass()
+                    for (const source of this.getSourceUrlCandidates()) {
+                        const config = { headers: { Authorization: 'Bearer ' + token }, params: { url: source } }
+                        const myClasses = await axios.get('/api/annotations/myClasses', config)
+
+                        if (myClasses.data.length > 0) {
+                            this.myClasses = myClasses.data
+                            const storedActiveClass = storedClass && this.sourceUrlMatchesCurrentPage(storedClass.url)
+                                ? this.myClasses.find(myClass => String(myClass.id) === String(storedClass.class))
+                                : null
+                            if (storedActiveClass) {
+                                this.activeClass = storedActiveClass
+                            } else if (this.myClasses.length === 1) {
                                 this.activeClass = this.myClasses[0]
                             }
-                            this.sourceURL = sourceWithQuery
-                        } else {
-                            console.log("Sorry you don't have access");
+                            this.sourceURL = source
+                            break
                         }
                     }
-    
+
+                    if (this.myClasses.length < 1) {
+                        console.log("Sorry you don't have access");
+                    }
+
                 } catch (error) {}
 
                 this.isFetchingMyClassess = false
@@ -980,6 +1039,45 @@ function embedNbApp() {
             },
             setUser: function (user) {
                 this.user = user
+            },
+            withoutHash: function (url) {
+                return url ? url.split('#')[0] : ''
+            },
+            getSourceOrigin: function (url) {
+                try {
+                    const parsedUrl = new URL(url, window.location.href)
+                    return parsedUrl.origin
+                } catch (e) {
+                    return ''
+                }
+            },
+            sourceUrlMatchesCurrentPage: function (sourceUrl) {
+                if (!sourceUrl) {
+                    return false
+                }
+                const currentUrl = this.withoutHash(window.location.href)
+                if (window.location.pathname === '/nb_viewer.html' || window.location.pathname === '/nb_video.html') {
+                    return this.withoutHash(sourceUrl) === currentUrl
+                }
+                return this.getSourceOrigin(sourceUrl) === this.getSourceOrigin(currentUrl)
+            },
+            getStoredCurrentClass: function () {
+                try {
+                    return JSON.parse(localStorage.getItem("nbc.current.class"))
+                } catch (e) {
+                    return null
+                }
+            },
+            getSourceUrlCandidates: function () {
+                const candidates = [
+                    window.location.origin + window.location.pathname,
+                    this.withoutHash(window.location.href)
+                ]
+                const storedClass = this.getStoredCurrentClass()
+                if (storedClass && this.sourceUrlMatchesCurrentPage(storedClass.url)) {
+                    candidates.push(this.withoutHash(storedClass.url))
+                }
+                return Array.from(new Set(candidates.filter(source => source && source.length > 0)))
             },
             onUserLeft: function () {
                 socket.emit('left', { username: this.user.username, classId: this.activeClass.id, sectionId: this.currentSectionId, sourceURL: this.sourceURL })
