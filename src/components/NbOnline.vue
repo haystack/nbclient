@@ -12,7 +12,7 @@
                 </span>
             </span>
             <span v-if="showSyncFeatures" v-tooltip="'Users online'">
-                <font-awesome-icon icon="users" class="icon"></font-awesome-icon> 
+                <font-awesome-icon icon="users" class="icon"></font-awesome-icon>
                 <span class="count-number">{{onlineUsersCount}}</span>
             </span>
             <span v-if="showSyncFeatures" v-tooltip="'Instructors online'">
@@ -31,8 +31,8 @@
                     :open="showOverflow"
                     @hide="showOverflow = false">
                     <span class="tooltip-target overflow-icon" @click="onOpenSidebarNotifications" >
-                        <font-awesome-icon icon="envelope-open" class="icon"></font-awesome-icon>   
-                        <span class="count-number">{{numberNotificationsUnseen}}</span>              
+                        <font-awesome-icon icon="envelope-open" class="icon"></font-awesome-icon>
+                        <span class="count-number">{{numberNotificationsUnseen}}</span>
                     </span>
                 </v-popover>
             </span>
