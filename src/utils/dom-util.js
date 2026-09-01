@@ -12,7 +12,7 @@
 * @param {HTMLElement} container
 * @return {Boolean} True if the node is part of the container
 */
-function isNodePartOf(node, container) {
+function isNodePartOf (node, container) {
   return (node === container) ? true : container.contains(node)
 }
 
@@ -23,7 +23,7 @@ function isNodePartOf(node, container) {
 * @param {HTMLElement} n - given node
 * @return {?HTMLElement} First text node in or after the given node, if exists
 */
-function getFirstTextNodeNotBefore(n) {
+function getFirstTextNodeNotBefore (n) {
   switch (n.nodeType) {
     case Node.TEXT_NODE:
       return n // We have found our text node.
@@ -52,7 +52,7 @@ function getFirstTextNodeNotBefore(n) {
 * @param {HTMLElement} n - given node
 * @return {?HTMLElement} Last text node inside or before the given node, if exists
 */
-function getLastTextNodeUpTo(n) {
+function getLastTextNodeUpTo (n) {
   switch (n.nodeType) {
     case Node.TEXT_NODE:
       return n // We have found our text node.
@@ -81,7 +81,7 @@ function getLastTextNodeUpTo(n) {
 * @param {Array} array - nested array
 * @return {Array} Flattened array
 */
-function flatten(array) {
+function flatten (array) {
   let flat = []
   for (let el of array) {
     flat = flat.concat(Array.isArray(el) ? flatten(el) : el)
@@ -96,7 +96,7 @@ function flatten(array) {
 * @param {HTMLElement} node - given node
 * @return {Array<HTMLElement>} List of all text nodes
 */
-function getTextNodes(node) {
+function getTextNodes (node) {
   let findTextNodes = (node) => {
     if (node && node.nodeType !== Node.TEXT_NODE) {
       let nodes = []
@@ -131,7 +131,7 @@ function getTextNodes(node) {
 * @param {HTMLElement} root - root element
 * @return {String} Xpath from the root element to the given element
 */
-function getXpathFromNode(element, root) {
+function getXpathFromNode (element, root) {
   if (!element || element === root) {
     return ''
   }
@@ -155,11 +155,11 @@ function getXpathFromNode(element, root) {
 }
 
 function handleXpathPrefix (prefix) {
-    if (prefix === 'svg') {
-        return 'http://www.w3.org/2000/svg'
-    } else {
-        return null
-    }
+  if (prefix === 'svg') {
+    return 'http://www.w3.org/2000/svg'
+  } else {
+    return null
+  }
 }
 
 /**
@@ -169,7 +169,7 @@ function handleXpathPrefix (prefix) {
 * @param {HTMLElement} root - root element
 * @return {HTMLElement} Node described by the xpath and root
 */
-function getNodeFromXpath(xpath, root) {
+function getNodeFromXpath (xpath, root) {
   let nodes = []
   let result
   let item
@@ -199,21 +199,21 @@ function getNodeFromXpath(xpath, root) {
 }
 
 /**
- * Decrease the accuracy by removing the highest available index of 
+ * Decrease the accuracy by removing the highest available index of
  * the xpath to find the node in case there are changes in the DOM
- * e.g.: /html[1]/body[1]/main[1]/p[1] --> /html/body[1]/main[1]/p[1] 
- * 
+ * e.g.: /html[1]/body[1]/main[1]/p[1] --> /html/body[1]/main[1]/p[1]
+ *
  * @param {String} xpath - xpath to the node
- * @return {String} xpath with reduced accuracy 
+ * @return {String} xpath with reduced accuracy
  */
-function decreaseXpathAccuracy(xpath) {
+function decreaseXpathAccuracy (xpath) {
   let start
   let end
-  const separatorPos = xpath.indexOf('[');
+  const separatorPos = xpath.indexOf('[')
 
   if (separatorPos !== -1) {
-    start = xpath.slice(0, separatorPos);
-    end = xpath.slice(xpath.indexOf(']') + 1, xpath.length);
+    start = xpath.slice(0, separatorPos)
+    end = xpath.slice(xpath.indexOf(']') + 1, xpath.length)
     return `${start}${end}`
   }
 
@@ -222,21 +222,21 @@ function decreaseXpathAccuracy(xpath) {
 
 /**
  * Recursively evaluate the less accurate xpath from decreaseXpathAccuracy(xpath).
- * If the node is found, return that HTMLElement, if not recurse again with a less accurate path 
- * 
+ * If the node is found, return that HTMLElement, if not recurse again with a less accurate path
+ *
  * @param {String} xpath - xpath to the node
  * @param {HTMLElement} root - root element
  * @return {HTMLElement} Node described by the xpath and root
  */
-function getNodeFromRelativeXpath(xpath, root) {
+function getNodeFromRelativeXpath (xpath, root) {
   // console.log(xpath);
 
   if (!xpath) {
     return null
   }
 
-  return document.evaluate(`/${xpath}`, root, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue
-    || getNodeFromRelativeXpath(decreaseXpathAccuracy(xpath), root)
+  return document.evaluate(`/${xpath}`, root, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue ||
+    getNodeFromRelativeXpath(decreaseXpathAccuracy(xpath), root)
 }
 
 /**
@@ -257,7 +257,7 @@ function getNodeFromRelativeXpath(xpath, root) {
 * @param {HTMLElement} node - text node
 * @return {SerializedTextNode} Serialization of the text node given the root element
 */
-function serializeTextNode(root, node) {
+function serializeTextNode (root, node) {
   let xpath = getXpathFromNode(node.parentNode, root)
   let textNodes = getTextNodes(node.parentNode)
 
@@ -284,5 +284,3 @@ export {
   getNodeFromRelativeXpath,
   decreaseXpathAccuracy
 }
-
-
