@@ -1074,12 +1074,19 @@ function embedNbApp () {
           return ''
         }
       },
+      getCanonicalSourceUrl: function () {
+        if (!this.isNbViewerPage()) return null
+        return new URLSearchParams(window.location.search).get('nb_source')
+      },
+      isNbViewerPage: function () {
+        return window.location.pathname === '/nb_viewer.html' || window.location.pathname === '/nb_video.html'
+      },
       sourceUrlMatchesCurrentPage: function (sourceUrl) {
         if (!sourceUrl) {
           return false
         }
-        const currentUrl = this.withoutHash(window.location.href)
-        if (window.location.pathname === '/nb_viewer.html' || window.location.pathname === '/nb_video.html') {
+        const currentUrl = this.withoutHash(this.getCanonicalSourceUrl() || window.location.href)
+        if (this.isNbViewerPage()) {
           return this.withoutHash(sourceUrl) === currentUrl
         }
         return this.getSourceOrigin(sourceUrl) === this.getSourceOrigin(currentUrl)
@@ -1093,6 +1100,7 @@ function embedNbApp () {
       },
       getSourceUrlCandidates: function () {
         const candidates = [
+          this.getCanonicalSourceUrl(),
           window.location.origin + window.location.pathname,
           this.withoutHash(window.location.href)
         ]
