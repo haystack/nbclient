@@ -125,6 +125,10 @@
             :hashtags="sortedHashtags"
             :is-submitting="editor.isSubmitting"
             :current-configs="currentConfigs"
+            :videoAnnotationStartTime="videoAnnotationStartTime"
+            :videoAnnotationEndTime="videoAnnotationEndTime"
+            @update:videoAnnotationStartTime="$emit('update:videoAnnotationStartTime', $event)"
+            @update:videoAnnotationEndTime="$emit('update:videoAnnotationEndTime', $event)"
             @editor-empty="onEditorEmpty"
             @submit-comment="onSubmitComment"
             @cancel-comment="onCancelComment"
@@ -206,6 +210,10 @@ export default {
             default: () => []
         },
         draftRange: Object,
+        drawAnnotationDraftRect: Object, // HTML rect element for the draw annotation draft
+        drawAnnotationDraftSvg: Object, // SVG element in which to insert the draft rect
+        videoAnnotationStartTime: Number,
+        videoAnnotationEndTime: Number,
         showHighlights: {
             type: Boolean,
             default: true
@@ -464,9 +472,22 @@ export default {
             this.$emit('editor-visible', isVisible)
         },
         onSubmitSmallComment: async function (data) {
+            let serializedRect = null
+                    if (this.drawAnnotationDraftRect) {
+                        serializedRect = {
+                            'x_offset': this.drawAnnotationDraftRect.x.baseVal.value,
+                            'y_offset': this.drawAnnotationDraftRect.y.baseVal.value,
+                            'width': this.drawAnnotationDraftRect.width.baseVal.value,
+                            'height': this.drawAnnotationDraftRect.height.baseVal.value
+                        }
+                    }
             let comment = new NbComment({
                 id: null, // will be updated when submitAnnotation() is called
                 range: null, // null if this is reply
+                drawAnnotationRect: serializedRect, // null if not a draw annotation
+                drawAnnotationSvg: this.drawAnnotationDraftSvg, // null if not a draw annotation
+                videoAnnotationStartTime: this.videoAnnotationStartTime, // null if not a video annotation
+                videoAnnotationEndTime: this.videoAnnotationEndTime, // null if not a video annotation
                 parent: data.replyToComment.parent, // null if this is the head of thread
                 timestamp: null,
                 author: this.user.id,
@@ -504,10 +525,23 @@ export default {
                     this.edittingComment.saveUpdates(data, this.activeClass.id, source)
                     this.edittingComment = null
                 } else {
+                    let serializedRect = null
+                    if (this.drawAnnotationDraftRect) {
+                        serializedRect = {
+                            'x_offset': this.drawAnnotationDraftRect.x.baseVal.value,
+                            'y_offset': this.drawAnnotationDraftRect.y.baseVal.value,
+                            'width': this.drawAnnotationDraftRect.width.baseVal.value,
+                            'height': this.drawAnnotationDraftRect.height.baseVal.value
+                        }
+                    }
                     let comment = new NbComment({
                         id: null, // will be updated when submitAnnotation() is called
                         type: data.type,
                         range: this.draftRange, // null if this is reply
+                        drawAnnotationRect: serializedRect, // null if not a draw annotation
+                        drawAnnotationSvg: this.drawAnnotationDraftSvg, // null if not a draw annotation
+                        videoAnnotationStartTime: this.videoAnnotationStartTime, // null if not a video annotation
+                        videoAnnotationEndTime: this.videoAnnotationEndTime, // null if not a video annotation
                         parent: this.replyToComment, // null if this is the head of thread
                         timestamp: null,
                         author: this.user.id,

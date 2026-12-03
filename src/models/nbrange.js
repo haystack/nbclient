@@ -51,7 +51,7 @@ class NbRange {
    * @param {HTMLElement} end - end node, sets {@link NbRange#end}
    * @param {HTMLElement} commonAncestor - common ancestor of the start and end nodes, sets {@link NbRange#commonAncestor}
    */
-  constructor(start, end, commonAncestor) {
+  constructor (start, end, commonAncestor) {
     /**
      * Start (first) node of this range.
      * @name NbRange#start
@@ -80,7 +80,7 @@ class NbRange {
    *
    * @return {Range} New browser native range converted from this range.
    */
-  toRange() {
+  toRange () {
     let range = new Range()
     range.setStartBefore(this.start)
     range.setEndBefore(this.end)
@@ -93,7 +93,7 @@ class NbRange {
    *
    * @return {SerializedRange} New SerializedRange created from this range.
    */
-  serialize(root = document) {
+  serialize (root = document) {
     let start = DomUtil.serializeTextNode(root, this.start)
     let end = DomUtil.serializeTextNode(root, this.end)
 
@@ -114,7 +114,7 @@ class NbRange {
 * @param {Range} range - browser native range
 * @return {NbRange} New NbRange created from the browser range
 */
-function createNbRange(range) {
+function createNbRange (range) {
   let nr = normalizeRange(
     range.startContainer,
     range.startOffset,
@@ -125,6 +125,33 @@ function createNbRange(range) {
 }
 
 /**
+* Finds the HTML Element that the DOM Xpath refers to.
+*
+* @param {string} xpath - DOM Xpath of the referred node
+* @param {HTMLElement} root - root element for the serialized range
+* @return {HTMLElement} HTML element referred to by the xpath
+*/
+function deserializeNode (xpath, root = document) {
+  let node
+  try {
+    node = DomUtil.getNodeFromXpath(xpath, root)
+  } catch (e) {
+    console.error(`Error while finding node: ${xpath}: ${e}`)
+  }
+
+  if (!node) {
+    console.warn('---- can not find node, will try another way')
+    node = DomUtil.getNodeFromRelativeXpath(DomUtil.decreaseXpathAccuracy(xpath), root)
+  }
+
+  if (!node) {
+    console.error(`Couldn't find node: ${xpath}`)
+  }
+
+  return node
+}
+
+/**
 * Create a new {@link NBRange} by deserializing a {@link SerializedRange},
 * then normalizing the deserialized range.
 *
@@ -132,7 +159,7 @@ function createNbRange(range) {
 * @param {HTMLElement} root - root element for the serialized range
 * @return {NbRange} New NbRange created from the serialized range
 */
-function deserializeNbRange(json, root = document) {
+function deserializeNbRange (json, root = document) {
   let r = {}
 
   for (let p of ['start', 'end']) {
@@ -144,7 +171,7 @@ function deserializeNbRange(json, root = document) {
     }
 
     if (!node) {
-      console.warn('---- can not find node, will try another way');
+      console.warn('---- can not find node, will try another way')
       node = DomUtil.getNodeFromRelativeXpath(DomUtil.decreaseXpathAccuracy(json[p]), root)
     }
 
@@ -250,7 +277,7 @@ function deserializeNbRange(json, root = document) {
 * @params {HTMLElement} commonAncestor - common ancestor of the start and end nodes
 * @return {NormalizedRange} New NormalizedRange created by normalizing the range
 */
-function normalizeRange(start, startOffset, end, endOffset, commonAncestor) {
+function normalizeRange (start, startOffset, end, endOffset, commonAncestor) {
   let r = {}
 
   // Look at the start
@@ -339,7 +366,6 @@ function normalizeRange(start, startOffset, end, endOffset, commonAncestor) {
 
 export {
   createNbRange,
-  deserializeNbRange
+  deserializeNbRange,
+  deserializeNode
 }
-
-

@@ -5,11 +5,11 @@
     </div>
     <div class='group'>
       <label for='login-username'>Username:</label>
-      <input id='login-username' type='text' v-model.trim='username'>
+      <input id='login-username' type='text' v-model.trim='username' autocomplete='username'>
     </div>
     <div class='group'>
       <label for='login-password'>Password:</label>
-      <input id='login-password' type='password' v-model.trim='password'>
+      <input id='login-password' type='password' v-model.trim='password' autocomplete='current-password'>
     </div>
     <div v-if="message" class='message'>{{ message }}</div>
     <div class='buttons'>
@@ -49,8 +49,10 @@ export default {
           this.$emit('login', decoded.user)
         })
         .catch(error => {
-          if (error.response.status === 401) {
+          if (error.response && error.response.status === 401) {
             this.message = 'Invalid username and password. Try again!'
+          } else {
+            this.message = 'Unable to reach the NB server. Try again after checking the local server.'
           }
         })
     }

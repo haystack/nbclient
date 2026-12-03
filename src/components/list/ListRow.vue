@@ -181,7 +181,7 @@ export default {
             } catch (error) {}
 
             this.$emit('select-thread', this.thread, 'LIST')
-        },
+        }
     },
     computed: {
         spotlight: function () {
@@ -260,7 +260,7 @@ export default {
                     return 'Anonymous'
             }
             return this.thread.authorName
-        },
+        }
     },
     watch: {
         /**
